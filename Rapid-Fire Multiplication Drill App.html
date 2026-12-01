@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RecallDrill" />
+  <title>RecallDrill — Rapid-Fire Multiplication Speed Trainer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    // Configure Tailwind with custom fonts and high-contrast dark theme colors
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          },
+          colors: {
+            surface: {
+              950: '#060911',
+              900: '#090d16',
+              800: '#111827',
+              700: '#1f2937'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Base mobile-first adjustments & anti-bounce rules */
+    html, body {
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: contain;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Keyframe animations for instant feedback & visual momentum */
+    @keyframes flashGreen {
+      0% { background-color: rgba(16, 185, 129, 0.32); transform: scale(1.02); }
+      100% { background-color: rgba(17, 24, 39, 0.85); transform: scale(1); }
+    }
+
+    @keyframes flashRed {
+      0% { background-color: rgba(239, 68, 68, 0.36); transform: translateX(-6px); }
+      25% { transform: translateX(6px); }
+      50% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+      100% { background-color: rgba(17, 24, 39, 0.85); transform: translateX(0); }
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(4px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .anim-correct {
+      animation: flashGreen 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .anim-wrong {
+      animation: flashRed 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .anim-pop {
+      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Custom subtle scrollbar for stats/review lists */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-dvh flex flex-col bg-surface-900 text-slate-100 antialiased selection:bg-sky-500/30">
+
+  <!-- Top Navigation & Status Header -->
+  <header class="w-full max-w-xl mx-auto px-4 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
+    <button id="btn-brand-home" type="button" class="flex items-center gap-2.5 text-left active:scale-95 transition">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+        <span class="font-mono font-extrabold text-slate-950 text-base">×</span>
+      </div>
+      <div>
+        <h1 class="text-base font-extrabold tracking-tight text-white leading-none">RecallDrill</h1>
+        <p class="text-[11px] text-slate-400 font-medium mt-0.5">6s · 7s · 8s · 9s · 12s Speed Trainer</p>
+      </div>
+    </button>
+
+    <div class="flex items-center gap-1.5">
+      <button id="btn-cheat-sheet" type="button" aria-label="Color-Coded Cheat Sheet"
+        class="px-2.5 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 border border-slate-800 text-xs font-semibold text-emerald-300 transition flex items-center gap-1">
+        <span>Cheat Sheet</span>
+      </button>
+
+      <button id="btn-stats-view" type="button" aria-label="Pair Statistics"
+        class="px-2.5 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 border border-slate-800 text-xs font-semibold text-slate-200 transition flex items-center gap-1">
+        <span>Stats</span>
+        <span id="header-best-badge" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 tabular-nums">--%</span>
+      </button>
+
+      <button id="btn-sound-toggle" type="button" aria-label="Toggle Sound Effects"
+        class="px-2.5 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 border border-slate-800 text-xs font-semibold text-slate-300 transition">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- Main App Viewport -->
+  <main class="w-full max-w-xl mx-auto px-4 pb-4 flex-1 flex flex-col justify-between gap-3">
+
+    <!-- VIEW 1: SETUP / LOBBY VIEW -->
+    <section id="view-setup" class="flex-1 flex flex-col justify-between gap-3.5 py-1.5 anim-pop">
+      <div class="space-y-3.5">
+        <!-- Hero Prompt explaining the speed mechanism -->
+        <div class="rounded-2xl bg-surface-800/90 border border-slate-800/90 p-3.5 shadow-xl">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+              <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              Anti-Decomposition Mode
+            </span>
+            <button id="btn-install-help" type="button"
+              class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25 transition">
+              App Setup
+            </button>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Beat the clock before your brain falls back on step-by-step math. Missed and slow pairs automatically rise to the top of your queue.
+          </p>
+        </div>
+
+        <!-- Timer Window Selection -->
+        <div class="rounded-2xl bg-surface-800/70 border border-slate-800 p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-400">Reaction Window</label>
+            <span id="selected-timer-caption" class="text-xs font-mono text-sky-400 font-semibold">3.0s Standard</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2" role="group" aria-label="Timer Speed Presets">
+            <button type="button" data-timer="2000"
+              class="timer-preset-btn py-2.5 px-2 rounded-xl border font-mono text-sm font-bold transition active:scale-95 border-slate-700 bg-surface-900/80 text-slate-300 hover:border-slate-500">
+              2.0s <span class="block text-[10px] font-sans font-normal text-slate-400">Blazing</span>
+            </button>
+            <button type="button" data-timer="3000"
+              class="timer-preset-btn py-2.5 px-2 rounded-xl border font-mono text-sm font-bold transition active:scale-95 border-sky-400 bg-sky-500/15 text-white ring-2 ring-sky-400/30">
+              3.0s <span class="block text-[10px] font-sans font-normal text-sky-300">Default</span>
+            </button>
+            <button type="button" data-timer="4500"
+              class="timer-preset-btn py-2.5 px-2 rounded-xl border font-mono text-sm font-bold transition active:scale-95 border-slate-700 bg-surface-900/80 text-slate-300 hover:border-slate-500">
+              4.5s <span class="block text-[10px] font-sans font-normal text-slate-400">Warm-up</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Drill Scope & Round Length -->
+        <div class="rounded-2xl bg-surface-800/70 border border-slate-800 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-400">Drill Mode & Length</label>
+            <span id="pool-count-label" class="text-xs font-mono text-slate-400">24 high-friction pairs</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-scope="all"
+              class="scope-btn py-2.5 px-2.5 rounded-xl border text-xs font-bold transition active:scale-95 border-sky-400 bg-sky-500/15 text-white text-left">
+              High-Friction
+              <span class="block text-[10px] font-normal text-sky-200/80 mt-0.5">6, 7, 8, 9, 12s</span>
+            </button>
+            <button type="button" data-scope="weak"
+              class="scope-btn py-2.5 px-2.5 rounded-xl border text-xs font-bold transition active:scale-95 border-slate-700 bg-surface-900/80 text-slate-300 hover:border-slate-500 text-left">
+              Trouble Only
+              <span id="weak-pool-sub" class="block text-[10px] font-normal text-slate-400 mt-0.5">Auto misses</span>
+            </button>
+            <button type="button" data-scope="single"
+              class="scope-btn py-2.5 px-2.5 rounded-xl border text-xs font-bold transition active:scale-95 border-slate-700 bg-surface-900/80 text-slate-300 hover:border-slate-500 text-left">
+              Single Table
+              <span id="single-scope-sub" class="block text-[10px] font-normal text-slate-400 mt-0.5">Focus 1 number</span>
+            </button>
+          </div>
+
+          <!-- Single-Number Selector Panel (Shown when Single Table Focus is active) -->
+          <div id="single-number-panel" class="hidden pt-1.5 border-t border-slate-800/90 space-y-2 anim-pop">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Pick Table Number (2–12)</span>
+              <span id="single-table-badge" class="font-mono text-xs font-extrabold text-amber-300">8× Table</span>
+            </div>
+            <div id="single-number-grid" class="grid grid-cols-6 gap-1.5">
+              <!-- Populated dynamically with 2..12 buttons -->
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button type="button" data-length="15"
+              class="length-btn py-2 rounded-xl border font-mono text-xs font-bold transition active:scale-95 border-slate-700 bg-surface-900/80 text-slate-300">
+              15 Qs
+            </button>
+            <button type="button" data-length="25"
+              class="length-btn py-2 rounded-xl border font-mono text-xs font-bold transition active:scale-95 border-sky-400 bg-sky-500/15 text-white">
+              25 Qs
+            </button>
+            <button type="button" data-length="40"
+              class="length-btn py-2 rounded-xl border font-mono text-xs font-bold transition active:scale-95 border-slate-700 bg-surface-900/80 text-slate-300">
+              40 Qs
+            </button>
+          </div>
+        </div>
+
+        <!-- Personal Best Summary Strip -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-xl bg-surface-800/60 border border-slate-800/80 p-2.5 text-center">
+            <div class="text-[11px] text-slate-400 font-medium">Best Accuracy</div>
+            <div id="stat-best-acc" class="font-mono text-base font-extrabold text-emerald-400 mt-0.5 tabular-nums">--%</div>
+          </div>
+          <div class="rounded-xl bg-surface-800/60 border border-slate-800/80 p-2.5 text-center">
+            <div class="text-[11px] text-slate-400 font-medium">Fastest Avg</div>
+            <div id="stat-best-speed" class="font-mono text-base font-extrabold text-sky-400 mt-0.5 tabular-nums">--s</div>
+          </div>
+          <div class="rounded-xl bg-surface-800/60 border border-slate-800/80 p-2.5 text-center">
+            <div class="text-[11px] text-slate-400 font-medium">Best Streak</div>
+            <div id="stat-best-streak" class="font-mono text-base font-extrabold text-amber-400 mt-0.5 tabular-nums">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Start CTA -->
+      <button id="btn-start-drill" type="button"
+        class="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-400 via-sky-500 to-indigo-500 hover:brightness-110 active:scale-[0.99] text-slate-950 font-extrabold text-base tracking-wide shadow-xl shadow-sky-500/25 transition">
+        START RAPID-FIRE DRILL
+      </button>
+    </section>
+
+    <!-- VIEW 2: ACTIVE SPEED DRILL VIEW -->
+    <section id="view-drill" class="hidden flex-1 flex flex-col justify-between gap-2.5 anim-pop">
+      <!-- Top Telemetry Bar -->
+      <div class="flex items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2">
+          <button id="btn-quit-drill" type="button" aria-label="Quit Round"
+            class="px-2.5 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 border border-slate-800 text-xs font-semibold text-slate-400 hover:text-white transition">
+            ← Exit
+          </button>
+          <span id="q-progress-text" class="font-mono text-xs font-bold text-slate-300 tabular-nums">1 / 25</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="text-right">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block leading-none">Streak</span>
+            <span id="live-streak" class="font-mono text-sm font-extrabold text-amber-400 tabular-nums">0</span>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block leading-none">Score</span>
+            <span id="live-score" class="font-mono text-sm font-extrabold text-emerald-400 tabular-nums">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Countdown Progress Bar -->
+      <div class="w-full h-3 rounded-full bg-surface-800 border border-slate-800 overflow-hidden p-0.5">
+        <div id="timer-bar-fill" class="h-full w-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-amber-400 transition-colors duration-150"></div>
+      </div>
+
+      <!-- Equation & Answer Display Card -->
+      <div id="equation-card"
+        class="relative rounded-3xl bg-surface-800/90 border border-slate-700/80 px-4 py-5 flex flex-col items-center justify-center shadow-2xl min-h-[168px]">
+
+        <div class="w-full flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1">
+          <span id="pair-priority-tag" class="px-2 py-0.5 rounded-md bg-slate-900/90 text-slate-300">High-Friction Pair</span>
+          <span id="time-remaining-readout" class="tabular-nums font-bold text-sky-300">3.00s</span>
+        </div>
+
+        <!-- Main Multiplication Prompt -->
+        <div id="equation-prompt" class="font-mono text-4xl sm:text-5xl font-extrabold tracking-tight text-white my-1 tabular-nums">
+          7 × 8
+        </div>
+
+        <!-- Live User Answer Box -->
+        <div class="mt-2 flex items-center justify-center gap-2">
+          <span class="font-mono text-xl text-slate-500">=</span>
+          <div id="answer-display"
+            class="min-w-[104px] px-4 py-1.5 rounded-2xl bg-surface-950 border-2 border-sky-500/50 font-mono text-3xl font-extrabold text-center text-white tabular-nums">
+            <span class="text-slate-600 text-xl font-semibold">?</span>
+          </div>
+        </div>
+
+        <!-- Instant Feedback Banner -->
+        <div id="feedback-banner"
+          class="mt-2.5 h-6 flex items-center justify-center text-xs sm:text-sm font-bold tracking-tight text-slate-400 tabular-nums">
+          Type or tap digits — submits automatically
+        </div>
+      </div>
+
+      <!-- Thumb-Friendly Mobile Numeric Keypad -->
+      <div id="keypad" class="grid grid-cols-3 gap-2 select-none touch-manipulation">
+        <button type="button" data-key="1" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">1</button>
+        <button type="button" data-key="2" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">2</button>
+        <button type="button" data-key="3" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">3</button>
+
+        <button type="button" data-key="4" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">4</button>
+        <button type="button" data-key="5" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">5</button>
+        <button type="button" data-key="6" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">6</button>
+
+        <button type="button" data-key="7" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">7</button>
+        <button type="button" data-key="8" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">8</button>
+        <button type="button" data-key="9" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">9</button>
+
+        <button type="button" data-key="clear" aria-label="Clear Input"
+          class="key-btn h-14 sm:h-16 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 active:bg-rose-500 active:text-white active:scale-95 border border-rose-500/30 font-sans text-sm font-extrabold uppercase tracking-wider text-rose-300 shadow transition">
+          Clr
+        </button>
+        <button type="button" data-key="0" class="key-btn h-14 sm:h-16 rounded-2xl bg-surface-800 hover:bg-surface-700 active:bg-sky-500 active:text-slate-950 active:scale-95 border border-slate-700/80 font-mono text-2xl font-bold text-white shadow transition">0</button>
+        <button type="button" data-key="backspace" aria-label="Backspace"
+          class="key-btn h-14 sm:h-16 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 active:bg-amber-500 active:text-slate-950 active:scale-95 border border-amber-500/30 font-mono text-xl font-extrabold text-amber-300 shadow transition">
+          ⌫
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ROUND SUMMARY & MISSED-PAIR REVIEW -->
+    <section id="view-summary" class="hidden flex-1 flex flex-col justify-between gap-4 py-2 anim-pop">
+      <div class="space-y-4 overflow-y-auto max-h-[72dvh] pr-0.5">
+        <div class="rounded-2xl bg-surface-800 border border-slate-800 p-4 text-center">
+          <span class="text-xs font-bold uppercase tracking-wider text-sky-400">Round Complete</span>
+          <h2 id="summary-headline" class="text-2xl font-extrabold text-white mt-1">Sharp Recall!</h2>
+
+          <div class="grid grid-cols-3 gap-2 mt-4">
+            <div class="rounded-xl bg-surface-900/90 p-2.5 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Accuracy</div>
+              <div id="sum-accuracy" class="font-mono text-lg font-extrabold text-emerald-400 tabular-nums">0%</div>
+            </div>
+            <div class="rounded-xl bg-surface-900/90 p-2.5 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Avg Speed</div>
+              <div id="sum-avg-time" class="font-mono text-lg font-extrabold text-sky-400 tabular-nums">0.00s</div>
+            </div>
+            <div class="rounded-xl bg-surface-900/90 p-2.5 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Max Streak</div>
+              <div id="sum-streak" class="font-mono text-lg font-extrabold text-amber-400 tabular-nums">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Missed or Slow Pairs Breakdown -->
+        <div class="rounded-2xl bg-surface-800/80 border border-slate-800 p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Missed or Slow Pairs This Round</h3>
+            <span id="missed-count-badge" class="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300">0</span>
+          </div>
+          <div id="missed-pairs-list" class="space-y-2 text-sm">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="btn-back-lobby" type="button"
+          class="py-3.5 rounded-2xl bg-surface-800 hover:bg-surface-700 border border-slate-700 font-bold text-sm text-slate-200 transition active:scale-95">
+          Settings
+        </button>
+        <button id="btn-play-again" type="button"
+          class="py-3.5 rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-500 hover:brightness-110 font-extrabold text-sm text-slate-950 shadow-lg shadow-sky-500/20 transition active:scale-95">
+          Drill Again
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 4: PER-PAIR TELEMETRY & STATS VIEW -->
+    <section id="view-stats" class="hidden flex-1 flex flex-col justify-between gap-3 py-2 anim-pop">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold text-white">Pair Mastery & Reaction Times</h2>
+        <button id="btn-close-stats" type="button"
+          class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-xs font-bold text-slate-200">
+          Done
+        </button>
+      </div>
+
+      <div id="pair-stats-list" class="flex-1 overflow-y-auto space-y-2 pr-0.5 max-h-[68dvh]">
+        <!-- Populated dynamically -->
+      </div>
+
+      <button id="btn-reset-stats" type="button"
+        class="w-full py-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-bold text-rose-300 transition">
+        Reset Saved Mastery Data
+      </button>
+    </section>
+
+    <!-- VIEW 5: OFFLINE PWA INSTALL MODAL / SHEET -->
+    <section id="view-install" class="hidden flex-1 flex flex-col justify-between gap-4 py-2 anim-pop">
+      <div class="space-y-3 overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-white">Install as Local Mobile App</h2>
+          <button id="btn-close-install" type="button"
+            class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-xs font-bold text-slate-200">
+            Close
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-surface-800 border border-slate-800 p-4 space-y-3 text-xs text-slate-300 leading-relaxed">
+          <p>
+            <strong class="text-white">RecallDrill</strong> includes an embedded Web App Manifest and Service Worker so you can pin it to your phone's home screen and train offline with zero internet connection.
+          </p>
+
+          <div class="p-3 rounded-xl bg-surface-900/90 border border-slate-800 space-y-1">
+            <div class="font-bold text-sky-400">iPhone / iPad (Safari)</div>
+            <p>Tap the <strong class="text-white">Share</strong> button (square with arrow), scroll down, and tap <strong class="text-white">Add to Home Screen</strong>.</p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-surface-900/90 border border-slate-800 space-y-1">
+            <div class="font-bold text-emerald-400">Android (Chrome / Edge / Samsung Internet)</div>
+            <p>Tap the <strong class="text-white">Menu (⋮)</strong> in the top-right corner and select <strong class="text-white">Add to Home screen</strong> or <strong class="text-white">Install app</strong>.</p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-surface-900/90 border border-slate-800 space-y-1">
+            <div class="font-bold text-amber-400">Local File Tip</div>
+            <p>If opened directly via <code class="font-mono text-slate-200">file://</code>, all progress and scores still save locally in <code class="font-mono text-slate-200">localStorage</code>; serving over <code class="font-mono text-slate-200">http://localhost</code> or HTTPS enables full Service Worker caching.</p>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-install-ok" type="button"
+        class="w-full py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-400 font-extrabold text-sm text-slate-950 transition">
+        Got It
+      </button>
+    </section>
+
+    <!-- VIEW 6: COLOR-CODED PROGRESS CHEAT SHEET VIEW -->
+    <section id="view-cheatsheet" class="hidden flex-1 flex flex-col justify-between gap-2.5 py-1 anim-pop">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold text-white leading-tight">Times Table Cheat Sheet</h2>
+          <p class="text-[11px] text-slate-400">Color-coded by your live accuracy & speed</p>
+        </div>
+        <button id="btn-close-cheatsheet" type="button"
+          class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700 text-xs font-bold text-slate-200">
+          Back
+        </button>
+      </div>
+
+      <!-- Mastery Color Legend -->
+      <div class="grid grid-cols-4 gap-1.5 text-[10px] font-semibold">
+        <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/80 text-slate-300">
+          <span class="w-2.5 h-2.5 rounded-sm bg-slate-600 shrink-0"></span>
+          <span>Untested</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-300">
+          <span class="w-2.5 h-2.5 rounded-sm bg-rose-500 shrink-0"></span>
+          <span>Needs Work</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300">
+          <span class="w-2.5 h-2.5 rounded-sm bg-amber-400 shrink-0"></span>
+          <span>Getting Fast</span>
+        </div>
+        <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
+          <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 shrink-0"></span>
+          <span>Mastered</span>
+        </div>
+      </div>
+
+      <!-- Sub-mode Toggle: Full 12x12 Grid vs High-Friction Cards -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="inline-flex rounded-xl bg-surface-800 p-1 border border-slate-800">
+          <button id="cs-tab-grid" type="button"
+            class="px-3 py-1 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition">
+            1×1 – 12×12 Grid
+          </button>
+          <button id="cs-tab-list" type="button"
+            class="px-3 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition">
+            High-Friction List
+          </button>
+        </div>
+        <span id="cs-mastery-summary" class="font-mono text-[11px] font-bold text-emerald-400 tabular-nums">0 / 144 Mastered</span>
+      </div>
+
+      <!-- Interactive 12x12 Matrix Container -->
+      <div id="cs-grid-wrapper" class="rounded-2xl bg-surface-800/75 border border-slate-800 p-2 overflow-x-auto">
+        <div id="cs-matrix-grid" class="grid grid-cols-13 gap-1 min-w-[330px]" style="grid-template-columns: repeat(13, minmax(0, 1fr));">
+          <!-- Populated dynamically with 1..12 headers and 144 color-coded cells -->
+        </div>
+      </div>
+
+      <!-- High-Friction Equation Cards List (Hidden unless List tab selected) -->
+      <div id="cs-list-wrapper" class="hidden flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[46dvh] pr-0.5">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Selected Pair Inspector Card -->
+      <div id="cs-inspector" class="rounded-2xl bg-surface-800 border border-slate-700/90 p-3 flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="cs-insp-eq" class="font-mono text-base font-extrabold text-white">7 × 8 = 56</span>
+            <span id="cs-insp-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">Untested</span>
+          </div>
+          <div id="cs-insp-metrics" class="font-mono text-[11px] text-slate-400 mt-0.5 tabular-nums">
+            Tap any cell above to inspect speed & accuracy
+          </div>
+        </div>
+        <button id="cs-btn-drill-number" type="button"
+          class="shrink-0 px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-extrabold text-xs transition">
+          Drill 7×
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+// ... existing code ... -->
+    // Curated high-friction pairs from 6s, 7s, 8s, 9s, and 12s (including reversals)
+    const HIGH_FRICTION_PAIRS = [
+      [7, 8], [8, 7],
+      [7, 6], [6, 7],
+      [7, 9], [9, 7],
+      [8, 6], [6, 8],
+      [8, 9], [9, 8],
+      [8, 8],
+      [6, 9], [9, 6],
+      [6, 6],
+      [9, 9],
+      [12, 7], [7, 12],
+      [12, 8], [8, 12],
+      [12, 9], [9, 12],
+      [12, 6], [6, 12],
+      [12, 12]
+    ];
+
+    const HIGH_FRICTION_SET = new Set(HIGH_FRICTION_PAIRS.map(([a, b]) => `${a}x${b}`));
+    const FAVORITE_SINGLE_NUMBERS = new Set([6, 7, 8, 9, 12]);
+    const STORAGE_KEY = 'recalldrill_v1_state';
+
+    // Default persisted state structure covering full 1x1..12x12 grid while keeping high-friction defaults
+    function createDefaultPersistedState() {
+      const pairStats = {};
+      for (let a = 1; a <= 12; a++) {
+        for (let b = 1; b <= 12; b++) {
+          const key = `${a}x${b}`;
+          const isFriction = HIGH_FRICTION_SET.has(key);
+          pairStats[key] = {
+            a,
+            b,
+            answer: a * b,
+            attempts: 0,
+            correct: 0,
+            misses: 0,
+            totalTimeMs: 0,
+            avgTimeMs: null,
+            weight: isFriction ? 3.0 : 1.0
+          };
+        }
+      }
+      return {
+        pairStats,
+        bests: {
+          bestAccuracy: null,
+          fastestAvgMs: null,
+          bestStreak: 0
+        },
+        prefs: {
+          timerMs: 3000,
+          scope: 'all',
+          roundLength: 25,
+          focusNumber: 8,
+          soundEnabled: true
+        }
+      };
+    }
+
+    // Load and safely hydrate state from localStorage
+    function loadPersistedState() {
+      const fallback = createDefaultPersistedState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+
+        // Merge pairStats cleanly across all 1x1..12x12 pairs
+        for (const [key, defStat] of Object.entries(fallback.pairStats)) {
+          if (parsed.pairStats && parsed.pairStats[key]) {
+            fallback.pairStats[key] = {
+              ...defStat,
+              ...parsed.pairStats[key],
+              a: defStat.a,
+              b: defStat.b,
+              answer: defStat.answer
+            };
+          }
+        }
+
+        if (parsed.bests) {
+          fallback.bests = {
+            ...fallback.bests,
+            ...parsed.bests
+          };
+        }
+
+        if (parsed.prefs) {
+          fallback.prefs = {
+            ...fallback.prefs,
+            ...parsed.prefs
+          };
+        }
+
+        return fallback;
+      } catch (err) {
+        console.warn('Could not read saved state, using defaults:', err);
+        return fallback;
+      }
+    }
+
+    function savePersistedState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState.persisted));
+      } catch (err) {
+        console.warn('Could not save state to localStorage:', err);
+      }
+    }
+
+    // Lightweight Web Audio & Haptic feedback helper
+    const soundFX = (() => {
+      let ctx = null;
+      function getCtx() {
+        if (!ctx && (window.AudioContext || window.webkitAudioContext)) {
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+      function beep(freq, durationSec, type = 'sine', gainVal = 0.06) {
+        if (!appState.persisted.prefs.soundEnabled) return;
+        try {
+          const audioCtx = getCtx();
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + durationSec);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + durationSec);
+        } catch (_) {}
+      }
+      return {
+        tap() {
+          beep(520, 0.035, 'triangle', 0.03);
+        },
+        correct(isFast) {
+          beep(isFast ? 780 : 620, 0.09, 'sine', 0.065);
+          if (isFast) setTimeout(() => beep(980, 0.11, 'sine', 0.06), 55);
+          if (navigator.vibrate) navigator.vibrate(15);
+        },
+        wrong() {
+          beep(190, 0.18, 'sawtooth', 0.06);
+          if (navigator.vibrate) navigator.vibrate([35, 30, 35]);
+        }
+      };
+    })();
+
+    // Classify pair mastery tier for color-coding across Cheat Sheet & Stats
+    function getPairMasteryTier(st) {
+      if (!st || st.attempts === 0) {
+        return {
+          tier: 'untested',
+          label: 'Untested',
+          cellClass: 'bg-slate-800/80 border-slate-700/70 text-slate-300 hover:border-slate-500',
+          badgeClass: 'bg-slate-700 text-slate-300'
+        };
+      }
+      const acc = (st.correct / st.attempts) * 100;
+      const avgMs = st.avgTimeMs !== null ? st.avgTimeMs : 9999;
+
+      if (acc < 70 || st.misses > st.correct) {
+        return {
+          tier: 'needs-work',
+          label: 'Needs Work',
+          cellClass: 'bg-rose-500/25 border-rose-500/60 text-rose-200 hover:border-rose-400',
+          badgeClass: 'bg-rose-500/20 text-rose-300'
+        };
+      }
+      if (acc >= 90 && avgMs <= 2300) {
+        return {
+          tier: 'mastered',
+          label: 'Mastered',
+          cellClass: 'bg-emerald-500/25 border-emerald-500/60 text-emerald-200 hover:border-emerald-400',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300'
+        };
+      }
+      return {
+        tier: 'warm',
+        label: 'Getting Faster',
+        cellClass: 'bg-amber-500/25 border-amber-500/60 text-amber-200 hover:border-amber-400',
+        badgeClass: 'bg-amber-500/20 text-amber-300'
+      };
+    }
+
+    // Active runtime state
+    const appState = {
+      persisted: loadPersistedState(),
+      cheatSheet: {
+        mode: 'grid',
+        selectedKey: '7x8'
+      },
+      round: {
+        active: false,
+        questions: [],
+        currentIndex: 0,
+        currentInput: '',
+        questionStartPerf: 0,
+        rafId: null,
+        locked: false,
+        score: 0,
+        streak: 0,
+        maxStreak: 0,
+        correctCount: 0,
+        reactionTimesMs: [],
+        missedOrSlow: []
+      }
+    };
+
+    // Cached DOM references
+    const dom = {
+      views: {
+        setup: document.getElementById('view-setup'),
+        drill: document.getElementById('view-drill'),
+        summary: document.getElementById('view-summary'),
+        stats: document.getElementById('view-stats'),
+        install: document.getElementById('view-install'),
+        cheatsheet: document.getElementById('view-cheatsheet')
+      },
+      btnBrandHome: document.getElementById('btn-brand-home'),
+      btnCheatSheet: document.getElementById('btn-cheat-sheet'),
+      btnSoundToggle: document.getElementById('btn-sound-toggle'),
+      headerBestBadge: document.getElementById('header-best-badge'),
+      statBestAcc: document.getElementById('stat-best-acc'),
+      statBestSpeed: document.getElementById('stat-best-speed'),
+      statBestStreak: document.getElementById('stat-best-streak'),
+      selectedTimerCaption: document.getElementById('selected-timer-caption'),
+      poolCountLabel: document.getElementById('pool-count-label'),
+      weakPoolSub: document.getElementById('weak-pool-sub'),
+      singleScopeSub: document.getElementById('single-scope-sub'),
+      singleNumberPanel: document.getElementById('single-number-panel'),
+      singleTableBadge: document.getElementById('single-table-badge'),
+      singleNumberGrid: document.getElementById('single-number-grid'),
+      btnStartDrill: document.getElementById('btn-start-drill'),
+      btnQuitDrill: document.getElementById('btn-quit-drill'),
+      qProgressText: document.getElementById('q-progress-text'),
+      liveStreak: document.getElementById('live-streak'),
+      liveScore: document.getElementById('live-score'),
+      timerBarFill: document.getElementById('timer-bar-fill'),
+      equationCard: document.getElementById('equation-card'),
+      pairPriorityTag: document.getElementById('pair-priority-tag'),
+      timeRemainingReadout: document.getElementById('time-remaining-readout'),
+      equationPrompt: document.getElementById('equation-prompt'),
+      answerDisplay: document.getElementById('answer-display'),
+      feedbackBanner: document.getElementById('feedback-banner'),
+      keypad: document.getElementById('keypad'),
+      summaryHeadline: document.getElementById('summary-headline'),
+      sumAccuracy: document.getElementById('sum-accuracy'),
+      sumAvgTime: document.getElementById('sum-avg-time'),
+      sumStreak: document.getElementById('sum-streak'),
+      missedCountBadge: document.getElementById('missed-count-badge'),
+      missedPairsList: document.getElementById('missed-pairs-list'),
+      btnBackLobby: document.getElementById('btn-back-lobby'),
+      btnPlayAgain: document.getElementById('btn-play-again'),
+      pairStatsList: document.getElementById('pair-stats-list'),
+      btnStatsView: document.getElementById('btn-stats-view'),
+      btnCloseStats: document.getElementById('btn-close-stats'),
+      btnResetStats: document.getElementById('btn-reset-stats'),
+      btnInstallHelp: document.getElementById('btn-install-help'),
+      btnCloseInstall: document.getElementById('btn-close-install'),
+      btnInstallOk: document.getElementById('btn-install-ok'),
+      btnCloseCheatsheet: document.getElementById('btn-close-cheatsheet'),
+      csTabGrid: document.getElementById('cs-tab-grid'),
+      csTabList: document.getElementById('cs-tab-list'),
+      csMasterySummary: document.getElementById('cs-mastery-summary'),
+      csGridWrapper: document.getElementById('cs-grid-wrapper'),
+      csMatrixGrid: document.getElementById('cs-matrix-grid'),
+      csListWrapper: document.getElementById('cs-list-wrapper'),
+      csInspEq: document.getElementById('cs-insp-eq'),
+      csInspBadge: document.getElementById('cs-insp-badge'),
+      csInspMetrics: document.getElementById('cs-insp-metrics'),
+      csBtnDrillNumber: document.getElementById('cs-btn-drill-number')
+    };
+
+    // Switch active full-screen view cleanly
+    function showView(viewName) {
+      for (const [key, el] of Object.entries(dom.views)) {
+        el.classList.toggle('hidden', key !== viewName);
+      }
+    }
+
+    // Build all candidate pairs for a chosen single table number N (N x 1..12 and 1..12 x N)
+    function getSingleTableStats(n) {
+      const seen = new Set();
+      const list = [];
+      for (let k = 1; k <= 12; k++) {
+        const forwardKey = `${n}x${k}`;
+        if (!seen.has(forwardKey) && appState.persisted.pairStats[forwardKey]) {
+          seen.add(forwardKey);
+          list.push(appState.persisted.pairStats[forwardKey]);
+        }
+        const reverseKey = `${k}x${n}`;
+        if (!seen.has(reverseKey) && appState.persisted.pairStats[reverseKey]) {
+          seen.add(reverseKey);
+          list.push(appState.persisted.pairStats[reverseKey]);
+        }
+      }
+      return list;
+    }
+
+    // Render the 2..12 selector buttons inside Single Table Focus panel
+    function renderSingleNumberSelector() {
+      const selectedN = Number(appState.persisted.prefs.focusNumber) || 8;
+      dom.singleTableBadge.textContent = `${selectedN}× Table`;
+      dom.singleScopeSub.textContent = `${selectedN}× selected`;
+
+      let html = '';
+      for (let n = 2; n <= 12; n++) {
+        const isSelected = n === selectedN;
+        const isFav = FAVORITE_SINGLE_NUMBERS.has(n);
+        const cls = isSelected
+          ? 'border-sky-400 bg-sky-500 text-slate-950 font-extrabold ring-2 ring-sky-400/30'
+          : isFav
+            ? 'border-amber-500/45 bg-surface-900 text-amber-200 hover:border-amber-400 font-bold'
+            : 'border-slate-700 bg-surface-900/75 text-slate-300 hover:border-slate-500 font-semibold';
+        html += `
+          <button type="button" data-focus-num="${n}"
+            class="single-num-btn py-2 rounded-xl border font-mono text-xs transition active:scale-95 ${cls}">
+            ${n}×
+          </button>
+        `;
+      }
+      dom.singleNumberGrid.innerHTML = html;
+    }
+
+    // Refresh lobby badges, prefs UI, and trouble-pair counts
+    function refreshLobbyUI() {
+      const { prefs, bests } = appState.persisted;
+
+      // Sound button icon
+      dom.btnSoundToggle.textContent = prefs.soundEnabled ? '🔊' : '🔇';
+
+      // Best badges
+      if (bests.bestAccuracy !== null) {
+        dom.headerBestBadge.textContent = `${Math.round(bests.bestAccuracy)}%`;
+        dom.statBestAcc.textContent = `${Math.round(bests.bestAccuracy)}%`;
+      } else {
+        dom.headerBestBadge.textContent = '--%';
+        dom.statBestAcc.textContent = '--%';
+      }
+
+      dom.statBestSpeed.textContent = bests.fastestAvgMs !== null
+        ? `${(bests.fastestAvgMs / 1000).toFixed(2)}s`
+        : '--s';
+
+      dom.statBestStreak.textContent = String(bests.bestStreak || 0);
+
+      // Timer preset highlights
+      const captions = {
+        2000: '2.0s Blazing',
+        3000: '3.0s Standard',
+        4500: '4.5s Warm-up'
+      };
+      dom.selectedTimerCaption.textContent = captions[prefs.timerMs] || `${(prefs.timerMs / 1000).toFixed(1)}s`;
+
+      document.querySelectorAll('.timer-preset-btn').forEach((btn) => {
+        const val = Number(btn.dataset.timer);
+        const active = val === prefs.timerMs;
+        btn.classList.toggle('border-sky-400', active);
+        btn.classList.toggle('bg-sky-500/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-sky-400/30', active);
+        btn.classList.toggle('border-slate-700', !active);
+        btn.classList.toggle('bg-surface-900/80', !active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+
+      // Single number selector state
+      renderSingleNumberSelector();
+      dom.singleNumberPanel.classList.toggle('hidden', prefs.scope !== 'single');
+
+      // Scope buttons
+      const weakPairs = getTroublePairs();
+      dom.weakPoolSub.textContent = weakPairs.length > 0
+        ? `${weakPairs.length} flagged`
+        : 'Auto misses';
+
+      if (prefs.scope === 'single') {
+        const focusN = Number(prefs.focusNumber) || 8;
+        const singlePairs = getSingleTableStats(focusN);
+        dom.poolCountLabel.textContent = `${focusN}× table (${singlePairs.length} pairs)`;
+      } else if (prefs.scope === 'weak' && weakPairs.length > 0) {
+        dom.poolCountLabel.textContent = `${weakPairs.length} trouble pairs`;
+      } else {
+        dom.poolCountLabel.textContent = `${HIGH_FRICTION_PAIRS.length} high-friction pairs`;
+      }
+
+      document.querySelectorAll('.scope-btn').forEach((btn) => {
+        const active = btn.dataset.scope === prefs.scope;
+        btn.classList.toggle('border-sky-400', active);
+        btn.classList.toggle('bg-sky-500/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('border-slate-700', !active);
+        btn.classList.toggle('bg-surface-900/80', !active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+
+      // Length buttons
+      document.querySelectorAll('.length-btn').forEach((btn) => {
+        const len = Number(btn.dataset.length);
+        const active = len === prefs.roundLength;
+        btn.classList.toggle('border-sky-400', active);
+        btn.classList.toggle('bg-sky-500/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('border-slate-700', !active);
+        btn.classList.toggle('bg-surface-900/80', !active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+    }
+
+    // Identify pairs that were missed or answered slower than 65% of the timer budget
+    function getTroublePairs() {
+      const slowThreshold = appState.persisted.prefs.timerMs * 0.65;
+      return Object.values(appState.persisted.pairStats).filter((st) => {
+        if (st.attempts === 0) return false;
+        const missedBefore = st.misses > 0;
+        const slowBefore = st.avgTimeMs !== null && st.avgTimeMs > slowThreshold;
+        return missedBefore || slowBefore;
+      });
+    }
+
+    // Weighted random selection avoiding immediate back-to-back repeats when possible
+    function pickWeightedPair(candidateStats, previousKey) {
+      const filtered = candidateStats.length > 1
+        ? candidateStats.filter((item) => `${item.a}x${item.b}` !== previousKey)
+        : candidateStats;
+
+      const pool = filtered.length > 0 ? filtered : candidateStats;
+      const totalWeight = pool.reduce((sum, item) => sum + Math.max(0.5, item.weight), 0);
+      let r = Math.random() * totalWeight;
+
+      for (const item of pool) {
+        r -= Math.max(0.5, item.weight);
+        if (r <= 0) return item;
+      }
+      return pool[pool.length - 1];
+    }
+
+    // Build queue of questions for a drill round
+    function buildRoundQueue(length) {
+      const { scope, focusNumber } = appState.persisted.prefs;
+      const highFrictionStats = HIGH_FRICTION_PAIRS.map(([a, b]) => appState.persisted.pairStats[`${a}x${b}`]);
+      const troubleStats = getTroublePairs();
+
+      let basePool = highFrictionStats;
+      if (scope === 'single') {
+        basePool = getSingleTableStats(Number(focusNumber) || 8);
+      } else if (scope === 'weak' && troubleStats.length > 0) {
+        basePool = troubleStats;
+      }
+
+      const queue = [];
+      let prevKey = null;
+      for (let i = 0; i < length; i++) {
+        const chosen = pickWeightedPair(basePool, prevKey);
+        const key = `${chosen.a}x${chosen.b}`;
+        prevKey = key;
+        queue.push({
+          key,
+          a: chosen.a,
+          b: chosen.b,
+          answer: chosen.answer,
+          isTrouble: chosen.misses > 0 || (chosen.avgTimeMs !== null && chosen.avgTimeMs > appState.persisted.prefs.timerMs * 0.65)
+        });
+      }
+      return queue;
+    }
+
+    // Start a fresh speed drill round
+    function startDrillRound() {
+      stopTimerLoop();
+
+      const { roundLength, timerMs } = appState.persisted.prefs;
+      const queue = buildRoundQueue(roundLength);
+
+      appState.round = {
+        active: true,
+        questions: queue,
+        currentIndex: 0,
+        currentInput: '',
+        questionStartPerf: 0,
+        rafId: null,
+        locked: false,
+        score: 0,
+        streak: 0,
+        maxStreak: 0,
+        correctCount: 0,
+        reactionTimesMs: [],
+        missedOrSlow: []
+      };
+
+      dom.liveStreak.textContent = '0';
+      dom.liveScore.textContent = '0';
+      dom.timeRemainingReadout.textContent = `${(timerMs / 1000).toFixed(2)}s`;
+
+      showView('drill');
+      loadQuestion(0);
+    }
+
+    // Render current question and start high-precision countdown timer
+    function loadQuestion(index) {
+      if (!appState.round.active) return;
+
+      if (index >= appState.round.questions.length) {
+        finishDrillRound();
+        return;
+      }
+
+      const q = appState.round.questions[index];
+      appState.round.currentIndex = index;
+      appState.round.currentInput = '';
+      appState.round.locked = false;
+
+      dom.qProgressText.textContent = `${index + 1} / ${appState.round.questions.length}`;
+      dom.equationPrompt.textContent = `${q.a} × ${q.b}`;
+      dom.pairPriorityTag.textContent = q.isTrouble ? 'Priority Retry Pair' : 'High-Friction Pair';
+      dom.pairPriorityTag.className = q.isTrouble
+        ? 'px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold'
+        : 'px-2 py-0.5 rounded-md bg-slate-900/90 text-slate-300';
+
+      renderAnswerBox();
+      dom.feedbackBanner.textContent = 'Tap or type answer — no Enter needed';
+      dom.feedbackBanner.className = 'mt-2.5 h-6 flex items-center justify-center text-xs sm:text-sm font-semibold text-slate-400 tabular-nums';
+
+      dom.equationCard.classList.remove('anim-correct', 'anim-wrong');
+
+      appState.round.questionStartPerf = performance.now();
+      startTimerLoop();
+    }
+
+    // Render typed digits inside answer box
+    function renderAnswerBox() {
+      const val = appState.round.currentInput;
+      if (!val) {
+        dom.answerDisplay.innerHTML = '<span class="text-slate-600 text-xl font-semibold">?</span>';
+      } else {
+        dom.answerDisplay.textContent = val;
+      }
+    }
+
+    // Smooth requestAnimationFrame countdown bar loop
+    function startTimerLoop() {
+      stopTimerLoop();
+      const budgetMs = appState.persisted.prefs.timerMs;
+
+      function tick(now) {
+        if (!appState.round.active || appState.round.locked) return;
+
+        const elapsed = now - appState.round.questionStartPerf;
+        const remaining = Math.max(0, budgetMs - elapsed);
+        const ratio = remaining / budgetMs;
+
+        dom.timerBarFill.style.width = `${(ratio * 100).toFixed(2)}%`;
+        dom.timeRemainingReadout.textContent = `${(remaining / 1000).toFixed(2)}s`;
+
+        // Color urgency feedback as time runs low
+        if (ratio <= 0.25) {
+          dom.timerBarFill.className = 'h-full rounded-full bg-rose-500';
+          dom.timeRemainingReadout.className = 'tabular-nums font-bold text-rose-400';
+        } else if (ratio <= 0.55) {
+          dom.timerBarFill.className = 'h-full rounded-full bg-amber-400';
+          dom.timeRemainingReadout.className = 'tabular-nums font-bold text-amber-300';
+        } else {
+          dom.timerBarFill.className = 'h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-indigo-400';
+          dom.timeRemainingReadout.className = 'tabular-nums font-bold text-sky-300';
+        }
+
+        if (remaining <= 0) {
+          handleTimeout();
+          return;
+        }
+
+        appState.round.rafId = requestAnimationFrame(tick);
+      }
+
+      appState.round.rafId = requestAnimationFrame(tick);
+    }
+
+    function stopTimerLoop() {
+      if (appState.round.rafId !== null) {
+        cancelAnimationFrame(appState.round.rafId);
+        appState.round.rafId = null;
+      }
+    }
+
+    // Handle keypad or physical keyboard input
+    function handleKeyInput(token) {
+      if (!appState.round.active || appState.round.locked) return;
+
+      const q = appState.round.questions[appState.round.currentIndex];
+      const expectedStr = String(q.answer);
+
+      if (token === 'clear') {
+        appState.round.currentInput = '';
+        renderAnswerBox();
+        return;
+      }
+
+      if (token === 'backspace') {
+        appState.round.currentInput = appState.round.currentInput.slice(0, -1);
+        renderAnswerBox();
+        return;
+      }
+
+      // Only accept single digits 0-9
+      if (!/^[0-9]$/.test(token)) return;
+      soundFX.tap();
+
+      // Prevent typing beyond expected digit length (max product is 144 -> 3 digits)
+      if (appState.round.currentInput.length >= Math.max(3, expectedStr.length)) {
+        appState.round.currentInput = token;
+      } else {
+        appState.round.currentInput += token;
+      }
+
+      renderAnswerBox();
+
+      const numericVal = Number(appState.round.currentInput);
+
+      // Instant exact match evaluation for rapid-fire speed
+      if (numericVal === q.answer) {
+        const elapsedMs = Math.max(80, performance.now() - appState.round.questionStartPerf);
+        handleCorrectAnswer(q, elapsedMs);
+        return;
+      }
+
+      // If user already reached expected digit length with wrong answer, evaluate immediately
+      if (appState.round.currentInput.length >= expectedStr.length && numericVal !== q.answer) {
+        const elapsedMs = Math.max(80, performance.now() - appState.round.questionStartPerf);
+        handleWrongAnswer(q, numericVal, elapsedMs, false);
+      }
+    }
+
+    // Record and display a fast/accurate hit
+    function handleCorrectAnswer(q, elapsedMs) {
+      appState.round.locked = true;
+      stopTimerLoop();
+
+      const budgetMs = appState.persisted.prefs.timerMs;
+      const isSlow = elapsedMs > budgetMs * 0.65;
+      const speedBonus = Math.max(10, Math.round((1 - Math.min(1, elapsedMs / budgetMs)) * 90));
+      const pts = 100 + speedBonus + Math.min(50, appState.round.streak * 5);
+
+      appState.round.score += pts;
+      appState.round.streak += 1;
+      appState.round.maxStreak = Math.max(appState.round.maxStreak, appState.round.streak);
+      appState.round.correctCount += 1;
+      appState.round.reactionTimesMs.push(elapsedMs);
+
+      // Update persistent per-pair telemetry & adaptive weight
+      const stat = appState.persisted.pairStats[q.key];
+      stat.attempts += 1;
+      stat.correct += 1;
+      stat.totalTimeMs += elapsedMs;
+      stat.avgTimeMs = stat.totalTimeMs / stat.attempts;
+      // Lower weight slightly on crisp recall, keep higher if slow
+      stat.weight = isSlow
+        ? Math.min(9.0, stat.weight * 1.15)
+        : Math.max(0.8, stat.weight * 0.78);
+
+      if (isSlow) {
+        appState.round.missedOrSlow.push({
+          key: q.key,
+          a: q.a,
+          b: q.b,
+          answer: q.answer,
+          userAnswer: q.answer,
+          reason: 'Slow recall',
+          timeMs: elapsedMs
+        });
+      }
+
+      savePersistedState();
+      soundFX.correct(!isSlow);
+
+      dom.liveStreak.textContent = String(appState.round.streak);
+      dom.liveScore.textContent = String(appState.round.score);
+
+      dom.equationCard.classList.remove('anim-wrong');
+      dom.equationCard.classList.add('anim-correct');
+
+      const secStr = (elapsedMs / 1000).toFixed(2);
+      dom.feedbackBanner.textContent = isSlow
+        ? `✓ ${q.answer} in ${secStr}s (a bit slow — retrying more)`
+        : `✓ ${q.answer} in ${secStr}s (+${pts})`;
+      dom.feedbackBanner.className = isSlow
+        ? 'mt-2.5 h-6 flex items-center justify-center text-xs sm:text-sm font-bold text-amber-300 tabular-nums'
+        : 'mt-2.5 h-6 flex items-center justify-center text-xs sm:text-sm font-bold text-emerald-400 tabular-nums';
+
+      setTimeout(() => {
+        loadQuestion(appState.round.currentIndex + 1);
+      }, 280);
+    }
+
+    // Record and display an incorrect answer
+    function handleWrongAnswer(q, givenVal, elapsedMs, timedOut) {
+      appState.round.locked = true;
+      stopTimerLoop();
+
+      appState.round.streak = 0;
+
+      const stat = appState.persisted.pairStats[q.key];
+      stat.attempts += 1;
+      stat.misses += 1;
+      stat.totalTimeMs += elapsedMs;
+      stat.avgTimeMs = stat.totalTimeMs / stat.attempts;
+      // Boost weight strongly so missed pairs reappear frequently
+      stat.weight = Math.min(10.0, stat.weight * 1.65 + 1.5);
+
+      appState.round.missedOrSlow.push({
+        key: q.key,
+        a: q.a,
+        b: q.b,
+        answer: q.answer,
+        userAnswer: timedOut ? 'Time up' : givenVal,
+        reason: timedOut ? 'Timed out' : `Answered ${givenVal}`,
+        timeMs: elapsedMs
+      });
+
+      savePersistedState();
+      soundFX.wrong();
+
+      dom.liveStreak.textContent = '0';
+      dom.equationCard.classList.remove('anim-correct');
+      dom.equationCard.classList.add('anim-wrong');
+
+      dom.feedbackBanner.textContent = timedOut
+        ? `⏱ Time's up! ${q.a} × ${q.b} = ${q.answer}`
+        : `✕ ${q.a} × ${q.b} = ${q.answer} (you typed ${givenVal})`;
+      dom.feedbackBanner.className = 'mt-2.5 h-6 flex items-center justify-center text-xs sm:text-sm font-bold text-rose-400 tabular-nums';
+
+      setTimeout(() => {
+        loadQuestion(appState.round.currentIndex + 1);
+      }, 650);
+    }
+
+    // Handle countdown expiration
+    function handleTimeout() {
+      if (!appState.round.active || appState.round.locked) return;
+      const q = appState.round.questions[appState.round.currentIndex];
+      handleWrongAnswer(q, null, appState.persisted.prefs.timerMs, true);
+    }
+
+    // End round, update personal bests, and render summary view
+    function finishDrillRound() {
+      appState.round.active = false;
+      stopTimerLoop();
+
+      const totalQs = appState.round.questions.length;
+      const accuracy = totalQs > 0 ? (appState.round.correctCount / totalQs) * 100 : 0;
+      const avgTimeMs = appState.round.reactionTimesMs.length > 0
+        ? appState.round.reactionTimesMs.reduce((a, b) => a + b, 0) / appState.round.reactionTimesMs.length
+        : null;
+
+      // Update personal records
+      const { bests } = appState.persisted;
+      if (bests.bestAccuracy === null || accuracy > bests.bestAccuracy) {
+        bests.bestAccuracy = accuracy;
+      }
+      if (avgTimeMs !== null && (bests.fastestAvgMs === null || avgTimeMs < bests.fastestAvgMs)) {
+        bests.fastestAvgMs = avgTimeMs;
+      }
+      if (appState.round.maxStreak > (bests.bestStreak || 0)) {
+        bests.bestStreak = appState.round.maxStreak;
+      }
+      savePersistedState();
+
+      // Populate Summary View
+      dom.sumAccuracy.textContent = `${Math.round(accuracy)}%`;
+      dom.sumAvgTime.textContent = avgTimeMs !== null ? `${(avgTimeMs / 1000).toFixed(2)}s` : '--';
+      dom.sumStreak.textContent = String(appState.round.maxStreak);
+
+      if (accuracy >= 92 && avgTimeMs !== null && avgTimeMs <= appState.persisted.prefs.timerMs * 0.55) {
+        dom.summaryHeadline.textContent = 'Lightning Recall!';
+      } else if (accuracy >= 75) {
+        dom.summaryHeadline.textContent = 'Solid Speed, Keep Pushing';
+      } else {
+        dom.summaryHeadline.textContent = 'High-Friction Pairs Exposed';
+      }
+
+      const items = appState.round.missedOrSlow;
+      dom.missedCountBadge.textContent = String(items.length);
+
+      if (items.length === 0) {
+        dom.missedPairsList.innerHTML = `
+          <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-semibold">
+            Zero misses or slow recalls this round — clean execution!
+          </div>
+        `;
+      } else {
+        dom.missedPairsList.innerHTML = items.map((m) => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-surface-900/90 border border-slate-800">
+            <div class="font-mono font-bold text-white">
+              ${m.a} × ${m.b} = <span class="text-emerald-400">${m.answer}</span>
+            </div>
+            <div class="text-right font-mono text-xs">
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${m.reason}</span>
+              <span class="text-slate-400 ml-1.5">${(m.timeMs / 1000).toFixed(2)}s</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      refreshLobbyUI();
+      showView('summary');
+    }
+
+    // Render per-pair accuracy & average speed table sorted by highest friction (weight)
+    function renderPairStatsView() {
+      const attemptedOrFriction = Object.values(appState.persisted.pairStats).filter(
+        (st) => st.attempts > 0 || HIGH_FRICTION_SET.has(`${st.a}x${st.b}`)
+      );
+      const sorted = attemptedOrFriction.sort((a, b) => b.weight - a.weight);
+
+      dom.pairStatsList.innerHTML = sorted.map((st) => {
+        const acc = st.attempts > 0 ? Math.round((st.correct / st.attempts) * 100) : null;
+        const speedStr = st.avgTimeMs !== null ? `${(st.avgTimeMs / 1000).toFixed(2)}s` : '--';
+        const accColor = acc === null
+          ? 'text-slate-500'
+          : acc >= 85
+            ? 'text-emerald-400'
+            : acc >= 60
+              ? 'text-amber-300'
+              : 'text-rose-400';
+
+        return `
+          <div class="flex items-center justify-between p-3 rounded-xl bg-surface-800/80 border border-slate-800">
+            <div>
+              <div class="font-mono text-sm font-extrabold text-white">${st.a} × ${st.b} <span class="text-slate-500 font-normal">= ${st.answer}</span></div>
+              <div class="text-[11px] text-slate-400 font-mono mt-0.5">
+                ${st.attempts} tries · ${st.misses} misses · weight ${st.weight.toFixed(1)}
+              </div>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-sm font-extrabold ${accColor}">${acc !== null ? acc + '%' : 'New'}</div>
+              <div class="text-[11px] text-sky-300">${speedStr}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Render Color-Coded Cheat Sheet (1x1..12x12 Grid + High-Friction Cards + Inspector)
+    function renderCheatSheetView() {
+      const allStats = Object.values(appState.persisted.pairStats);
+      const masteredCount = allStats.filter((st) => getPairMasteryTier(st).tier === 'mastered').length;
+      dom.csMasterySummary.textContent = `${masteredCount} / 144 Mastered`;
+
+      const isGrid = appState.cheatSheet.mode === 'grid';
+      dom.csGridWrapper.classList.toggle('hidden', !isGrid);
+      dom.csListWrapper.classList.toggle('hidden', isGrid);
+
+      dom.csTabGrid.className = isGrid
+        ? 'px-3 py-1 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition'
+        : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition';
+
+      dom.csTabList.className = !isGrid
+        ? 'px-3 py-1 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition'
+        : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition';
+
+      // Build 13x13 grid (top-left corner + 1..12 column headers + 12 rows)
+      let gridHtml = `<div class="h-7 flex items-center justify-center font-mono text-[10px] font-extrabold text-slate-500">×</div>`;
+      for (let col = 1; col <= 12; col++) {
+        gridHtml += `<div class="h-7 flex items-center justify-center font-mono text-[10px] font-extrabold text-sky-400 bg-surface-900/90 rounded-md">${col}</div>`;
+      }
+
+      for (let row = 1; row <= 12; row++) {
+        gridHtml += `<div class="h-7 flex items-center justify-center font-mono text-[10px] font-extrabold text-sky-400 bg-surface-900/90 rounded-md">${row}</div>`;
+        for (let col = 1; col <= 12; col++) {
+          const key = `${row}x${col}`;
+          const st = appState.persisted.pairStats[key];
+          const mastery = getPairMasteryTier(st);
+          const isSelected = appState.cheatSheet.selectedKey === key;
+          const ringCls = isSelected ? 'ring-2 ring-white scale-105 z-10' : '';
+          gridHtml += `
+            <button type="button" data-cs-key="${key}"
+              class="cs-cell-btn h-7 rounded-md border font-mono text-[11px] font-bold flex items-center justify-center tabular-nums transition active:scale-95 ${mastery.cellClass} ${ringCls}">
+              ${st.answer}
+            </button>
+          `;
+        }
+      }
+      dom.csMatrixGrid.innerHTML = gridHtml;
+
+      // Build High-Friction Equation Cards list
+      dom.csListWrapper.innerHTML = HIGH_FRICTION_PAIRS.map(([a, b]) => {
+        const key = `${a}x${b}`;
+        const st = appState.persisted.pairStats[key];
+        const mastery = getPairMasteryTier(st);
+        const isSelected = appState.cheatSheet.selectedKey === key;
+        const speedTxt = st.avgTimeMs !== null ? `${(st.avgTimeMs / 1000).toFixed(2)}s` : '--';
+        return `
+          <button type="button" data-cs-key="${key}"
+            class="cs-cell-btn p-2.5 rounded-xl border text-left transition active:scale-95 ${mastery.cellClass} ${isSelected ? 'ring-2 ring-white' : ''}">
+            <div class="font-mono text-sm font-extrabold text-white">${a} × ${b} = ${st.answer}</div>
+            <div class="font-mono text-[10px] opacity-85 mt-0.5 tabular-nums">${mastery.label} · ${speedTxt}</div>
+          </button>
+        `;
+      }).join('');
+
+      updateCheatSheetInspector();
+    }
+
+    // Update bottom inspector card for currently selected cell on Cheat Sheet
+    function updateCheatSheetInspector() {
+      const key = appState.cheatSheet.selectedKey || '7x8';
+      const st = appState.persisted.pairStats[key] || appState.persisted.pairStats['7x8'];
+      const mastery = getPairMasteryTier(st);
+
+      dom.csInspEq.textContent = `${st.a} × ${st.b} = ${st.answer}`;
+      dom.csInspBadge.textContent = mastery.label;
+      dom.csInspBadge.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${mastery.badgeClass}`;
+
+      if (st.attempts === 0) {
+        dom.csInspMetrics.textContent = 'Not practiced yet · Tap any cell to inspect';
+      } else {
+        const acc = Math.round((st.correct / st.attempts) * 100);
+        const avgSec = st.avgTimeMs !== null ? `${(st.avgTimeMs / 1000).toFixed(2)}s` : '--';
+        dom.csInspMetrics.textContent = `${st.attempts} tries · ${acc}% accuracy · ${avgSec} avg`;
+      }
+
+      const focusN = st.a >= 2 ? st.a : st.b;
+      dom.csBtnDrillNumber.dataset.focusNum = String(focusN);
+      dom.csBtnDrillNumber.textContent = `Drill ${focusN}×`;
+    }
+
+    // Register inline Web App Manifest & Service Worker when served over HTTP/HTTPS
+    function setupPWA() {
+      try {
+        const manifestData = {
+          name: 'RecallDrill — Multiplication Speed Trainer',
+          short_name: 'RecallDrill',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#090d16',
+          theme_color: '#090d16',
+          description: 'Rapid-fire multiplication speed drill for 6s, 7s, 8s, 9s, and 12s.',
+          icons: [
+            {
+              src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23090d16'/%3E%3Ctext x='64' y='84' font-size='72' font-family='monospace' font-weight='bold' fill='%2338bdf8' text-anchor='middle'%3E%C3%97%3C/text%3E%3C/svg%3E",
+              sizes: '128x128',
+              type: 'image/svg+xml'
+            }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestUrl;
+        document.head.appendChild(link);
+      } catch (err) {
+        console.warn('Manifest injection skipped:', err);
+      }
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        const swCode = `
+          const CACHE_NAME = 'recalldrill-cache-v1';
+          self.addEventListener('install', (event) => {
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll([self.location.href]))
+            );
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(self.clients.claim());
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => cached || fetch(event.request).then((res) => {
+                const clone = res.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                return res;
+              }).catch(() => cached))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch((err) => {
+          console.warn('Service worker registration failed:', err);
+        });
+      }
+    }
+
+    // Bind UI event listeners
+    function bindEvents() {
+      // Timer preset buttons
+      document.querySelectorAll('.timer-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.persisted.prefs.timerMs = Number(btn.dataset.timer);
+          savePersistedState();
+          refreshLobbyUI();
+        });
+      });
+
+      // Scope buttons
+      document.querySelectorAll('.scope-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.persisted.prefs.scope = btn.dataset.scope;
+          savePersistedState();
+          refreshLobbyUI();
+        });
+      });
+
+      // Single-number focus selector (2..12)
+      dom.singleNumberGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.single-num-btn');
+        if (!btn) return;
+        appState.persisted.prefs.focusNumber = Number(btn.dataset.focusNum);
+        savePersistedState();
+        refreshLobbyUI();
+      });
+
+      // Length buttons
+      document.querySelectorAll('.length-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.persisted.prefs.roundLength = Number(btn.dataset.length);
+          savePersistedState();
+          refreshLobbyUI();
+        });
+      });
+
+      // Start & Exit drill
+      dom.btnStartDrill.addEventListener('click', startDrillRound);
+      dom.btnQuitDrill.addEventListener('click', () => {
+        appState.round.active = false;
+        stopTimerLoop();
+        refreshLobbyUI();
+        showView('setup');
+      });
+
+      // On-screen numeric keypad
+      dom.keypad.addEventListener('click', (e) => {
+        const btn = e.target.closest('.key-btn');
+        if (!btn) return;
+        handleKeyInput(btn.dataset.key);
+      });
+
+      // Physical keyboard support (digits, Backspace, Escape)
+      window.addEventListener('keydown', (e) => {
+        if (!appState.round.active || dom.views.drill.classList.contains('hidden')) return;
+        if (e.key >= '0' && e.key <= '9') {
+          e.preventDefault();
+          handleKeyInput(e.key);
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          handleKeyInput('backspace');
+        } else if (e.key === 'Delete' || e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          handleKeyInput('clear');
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          appState.round.active = false;
+          stopTimerLoop();
+          refreshLobbyUI();
+          showView('setup');
+        }
+      });
+
+      // Summary actions
+      dom.btnBackLobby.addEventListener('click', () => {
+        refreshLobbyUI();
+        showView('setup');
+      });
+      dom.btnPlayAgain.addEventListener('click', startDrillRound);
+
+      // Stats view navigation
+      dom.btnStatsView.addEventListener('click', () => {
+        if (appState.round.active) {
+          appState.round.active = false;
+          stopTimerLoop();
+        }
+        renderPairStatsView();
+        showView('stats');
+      });
+      dom.btnCloseStats.addEventListener('click', () => {
+        refreshLobbyUI();
+        showView('setup');
+      });
+      dom.btnResetStats.addEventListener('click', () => {
+        appState.persisted = createDefaultPersistedState();
+        savePersistedState();
+        renderPairStatsView();
+        refreshLobbyUI();
+      });
+
+      // Offline install instructions modal
+      dom.btnInstallHelp.addEventListener('click', () => {
+        if (appState.round.active) {
+          appState.round.active = false;
+          stopTimerLoop();
+        }
+        showView('install');
+      });
+      dom.btnCloseInstall.addEventListener('click', () => showView('setup'));
+      dom.btnInstallOk.addEventListener('click', () => showView('setup'));
+
+      // Top bar Home, Sound Toggle, and Cheat Sheet navigation
+      dom.btnBrandHome.addEventListener('click', () => {
+        if (appState.round.active) {
+          appState.round.active = false;
+          stopTimerLoop();
+        }
+        refreshLobbyUI();
+        showView('setup');
+      });
+
+      dom.btnSoundToggle.addEventListener('click', () => {
+        appState.persisted.prefs.soundEnabled = !appState.persisted.prefs.soundEnabled;
+        savePersistedState();
+        refreshLobbyUI();
+        if (appState.persisted.prefs.soundEnabled) soundFX.tap();
+      });
+
+      dom.btnCheatSheet.addEventListener('click', () => {
+        if (appState.round.active) {
+          appState.round.active = false;
+          stopTimerLoop();
+        }
+        renderCheatSheetView();
+        showView('cheatsheet');
+      });
+
+      dom.btnCloseCheatsheet.addEventListener('click', () => {
+        refreshLobbyUI();
+        showView('setup');
+      });
+
+      dom.csTabGrid.addEventListener('click', () => {
+        appState.cheatSheet.mode = 'grid';
+        renderCheatSheetView();
+      });
+
+      dom.csTabList.addEventListener('click', () => {
+        appState.cheatSheet.mode = 'list';
+        renderCheatSheetView();
+      });
+
+      // Cell selection inside Cheat Sheet (grid or list)
+      const handleCheatSheetCellClick = (e) => {
+        const btn = e.target.closest('.cs-cell-btn');
+        if (!btn) return;
+        appState.cheatSheet.selectedKey = btn.dataset.csKey;
+        soundFX.tap();
+        renderCheatSheetView();
+      };
+      dom.csMatrixGrid.addEventListener('click', handleCheatSheetCellClick);
+      dom.csListWrapper.addEventListener('click', handleCheatSheetCellClick);
+
+      // Quick-launch Single Table Focus directly from Cheat Sheet inspector
+      dom.csBtnDrillNumber.addEventListener('click', () => {
+        const focusN = Number(dom.csBtnDrillNumber.dataset.focusNum) || 8;
+        appState.persisted.prefs.scope = 'single';
+        appState.persisted.prefs.focusNumber = focusN;
+        savePersistedState();
+        startDrillRound();
+      });
+    }
+
+    // Initialize application
+    (function init() {
+      bindEvents();
+      refreshLobbyUI();
+      setupPWA();
+    })();
+  </script>
+</body>
+</html>
